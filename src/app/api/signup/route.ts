@@ -1,6 +1,9 @@
 // POST /api/signup
-// Creates a new user account.
-// Phase 2 will extend this to also generate the encrypted DEK.
+//
+// Phase 2: account creation now also stores the wrapped DEK and salt
+// that the client generates. The server NEVER receives the raw DEK or
+// the password-derived KEK — only the bcrypt password hash and the
+// encrypted DEK ciphertext.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -14,6 +17,9 @@ const signupSchema = z.object({
     .min(8, "Password must be at least 8 characters")
     .max(200, "Password too long"),
   name: z.string().min(1).max(100).optional(),
+  // Zero-knowledge crypto material — both required, both base64
+  encryptedDek: z.string().min(1, "Missing encryption material"),
+  kdfSalt: z.string().min(1, "Missing key derivation salt"),
 });
 
 export async function POST(req: Request) {
@@ -28,23 +34,20 @@ export async function POST(req: Request) {
       );
     }
 
-    const { email, password, name } = parsed.data;
+    const { email, password, name, encryptedDek, kdfSalt } = parsed.data;
     const normalizedEmail = email.toLowerCase();
 
-    // Check for existing user
     const existing = await prisma.user.findUnique({
       where: { email: normalizedEmail },
     });
 
     if (existing) {
-      // Return generic error — don't leak which emails exist
       return NextResponse.json(
         { error: "Unable to create account. Try logging in instead." },
         { status: 400 }
       );
     }
 
-    // Hash password with bcrypt (12 rounds — strong default)
     const hashedPassword = await bcrypt.hash(password, 12);
 
     const user = await prisma.user.create({
@@ -52,6 +55,8 @@ export async function POST(req: Request) {
         email: normalizedEmail,
         hashedPassword,
         name: name ?? null,
+        encryptedDek,
+        kdfSalt,
       },
       select: { id: true, email: true, name: true },
     });

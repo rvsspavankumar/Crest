@@ -27,13 +27,19 @@ export default function LoginForm() {
     });
 
     if (res?.error) {
-      // Don't leak which part was wrong
       setError("Invalid email or password");
       setLoading(false);
       return;
     }
 
-    router.push(next);
+    // After successful auth, go to the unlock screen.
+    // The unlock screen will fetch the wrapped DEK + salt and prompt
+    // the user for their password again to derive the key locally.
+    //
+    // The "next" param flows through so they end up at the originally
+    // requested page after unlocking.
+    const unlockUrl = `/unlock?next=${encodeURIComponent(next)}`;
+    router.push(unlockUrl);
     router.refresh();
   }
 
@@ -49,7 +55,8 @@ export default function LoginForm() {
           onChange={(e) => setEmail(e.target.value)}
           autoComplete="email"
           autoFocus
-          className="w-full bg-ink-900 border border-ink-500 rounded px-4 py-3 text-warm-50"
+          disabled={loading}
+          className="w-full bg-ink-900 border border-ink-500 rounded px-4 py-3 text-warm-50 disabled:opacity-50"
         />
       </div>
 
@@ -62,7 +69,8 @@ export default function LoginForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
-          className="w-full bg-ink-900 border border-ink-500 rounded px-4 py-3 text-warm-50"
+          disabled={loading}
+          className="w-full bg-ink-900 border border-ink-500 rounded px-4 py-3 text-warm-50 disabled:opacity-50"
         />
       </div>
 

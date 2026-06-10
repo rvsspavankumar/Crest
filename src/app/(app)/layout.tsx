@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import LogoutButton from "@/components/auth/LogoutButton";
+import UnlockGuard from "@/components/auth/UnlockGuard";
+import TabNav from "@/components/ui/TabNav";
 
 export default async function AppLayout({
   children,
@@ -30,7 +32,12 @@ export default async function AppLayout({
         </div>
       </header>
 
-      <main className="px-6 md:px-10 py-8 max-w-6xl mx-auto">{children}</main>
+      <main className="px-6 md:px-10 py-6 max-w-6xl mx-auto">
+        <UnlockGuard>
+          <TabNav />
+          {children}
+        </UnlockGuard>
+      </main>
     </div>
   );
 }

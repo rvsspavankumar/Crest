@@ -1,6 +1,6 @@
 // Crest database schema
-// Phase 1: Users + NextAuth tables only.
-// Phase 2 adds Debt + Payment tables (with encrypted payloads).
+// Phase 2: Users (with encryption key wrap) + Debt + Payment tables
+// All sensitive data is stored as encrypted blobs — the server cannot read them.
 
 generator client {
   provider = "prisma-client-js"
@@ -17,29 +17,82 @@ datasource db {
 model User {
   id            String    @id @default(cuid())
   email         String    @unique
-  hashedPassword String?  // bcrypt hash, null for OAuth users (future)
+  hashedPassword String?  // bcrypt hash, used for authentication only
   emailVerified DateTime?
   name          String?
   image         String?
 
-  // === Phase 2: zero-knowledge encryption fields ===
-  // The user's data encryption key (DEK), itself encrypted with a key
-  // derived from their password (KEK). Server can never read this.
-  encryptedDek  String?
-  kdfSalt       String?   // PBKDF2 salt, unique per user
+  // === Zero-knowledge encryption fields ===
+  // The user's Data Encryption Key (DEK), wrapped with a Key Encryption
+  // Key (KEK) derived from the user's password via PBKDF2. The server
+  // CANNOT decrypt this without the user's password.
+  encryptedDek  String?   // Base64-encoded: IV (12 bytes) || ciphertext || authTag
+  kdfSalt       String?   // Base64-encoded random salt, unique per user
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
   accounts      Account[]
   sessions      Session[]
+  debts         Debt[]
+  payments      Payment[]
 
   @@map("users")
 }
 
 // =================================================================
-// NextAuth tables
-// Standard schema — required by @auth/prisma-adapter
+// Debt — credit card or loan
+// All sensitive fields are inside the encrypted payload.
+// The server only sees ciphertext.
+// =================================================================
+model Debt {
+  id            String    @id @default(cuid())
+  userId        String
+
+  // The actual debt data — name, balance, APR, minPayment, limit,
+  // dueDay, type, etc. — all encrypted as a single JSON blob.
+  // Format: base64(IV || ciphertext || authTag)
+  encryptedPayload String  @db.Text
+
+  // Unencrypted metadata used for sorting/filtering server-side
+  // (does NOT reveal anything sensitive)
+  sortOrder     Int       @default(0)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments      Payment[]
+
+  @@index([userId])
+  @@map("debts")
+}
+
+// =================================================================
+// Payment — one logged payment on a debt
+// =================================================================
+model Payment {
+  id            String    @id @default(cuid())
+  userId        String
+  debtId        String
+
+  // Encrypted: amount, interest applied, principal reduction,
+  // balance after, date, etc.
+  encryptedPayload String  @db.Text
+
+  // Unencrypted metadata — used for ordering only
+  createdAt     DateTime  @default(now())
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  debt          Debt      @relation(fields: [debtId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([debtId])
+  @@map("payments")
+}
+
+// =================================================================
+// NextAuth tables — unchanged from Phase 1
 // =================================================================
 model Account {
   id                String  @id @default(cuid())

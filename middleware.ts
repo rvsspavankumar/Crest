@@ -1,5 +1,11 @@
 // Middleware: protects routes under /(app)/ — redirects unauthenticated
 // users to /login. Runs at the edge before any page renders.
+//
+// Phase 2 note: /unlock is an authenticated route (you must be logged in
+// to fetch your wrapped DEK), but it's NOT inside (app) — the "unlocked"
+// state lives in browser memory, not the JWT. So if a user logs in and
+// then refreshes the dashboard, they'll need to unlock again. This is
+// the correct behavior for zero-knowledge — we can't persist the DEK.
 
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
@@ -8,11 +14,19 @@ export default auth((req) => {
   const isLoggedIn = !!req.auth;
   const { pathname } = req.nextUrl;
 
-  // Routes that need auth
-  const protectedRoutes = ["/dashboard", "/cards", "/loans", "/calendar", "/timeline", "/history", "/settings"];
+  const protectedRoutes = [
+    "/dashboard",
+    "/cards",
+    "/loans",
+    "/calendar",
+    "/timeline",
+    "/history",
+    "/settings",
+    "/test-encryption",
+    "/unlock",
+  ];
   const isProtected = protectedRoutes.some((route) => pathname.startsWith(route));
 
-  // Auth pages — redirect logged-in users away
   const authRoutes = ["/login", "/signup"];
   const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route));
 
@@ -30,6 +44,5 @@ export default auth((req) => {
 });
 
 export const config = {
-  // Run on all routes except static assets and API
   matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
 };

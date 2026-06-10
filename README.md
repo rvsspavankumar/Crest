@@ -2,98 +2,127 @@
 
 A zero-knowledge encrypted personal debt tracker. Climb over the debt mountain.
 
-## Phase 1 — Authentication Scaffold
+## Phase 3 — Full Debt Tracker UI
 
-This phase delivers:
-- Next.js 15 + TypeScript + Tailwind setup
-- PostgreSQL database with Prisma ORM
-- Email + password authentication (NextAuth v5)
-- Protected dashboard route
-- Sign up, log in, log out flows
-- Bcrypt-hashed passwords (12 rounds)
-- Multi-user ready (each user has their own data — added in Phase 2)
+This phase delivers the complete user-facing application, built on top
+of the encrypted foundation from Phase 2:
 
-## Quick Start
+**Six pages:**
+- `/dashboard` — Summary cards, utilization meter, Amex promo warnings, upcoming payments, quick links
+- `/cards` — All credit cards in avalanche order with utilization bars
+- `/loans` — All student loans in payoff priority
+- `/calendar` — Monthly grid with due dates, payments, overdue indicators
+- `/timeline` — Payoff simulation with avalanche/snowball toggle, projection chart, payoff dates
+- `/history` — All payments with debt filter and summary stats
 
-### 1. Install dependencies
+**Per-debt features:**
+- Real-time interest accrual (auto-applies once per month, manual override available)
+- Log payment with live breakdown (interest vs principal split)
+- Quick payment buttons (Min, +$50, +$100, Full balance)
+- Edit any field (balance, APR, due day, promo end date, etc.)
+- Delete with confirmation
+- Negative amortization warning when min < monthly interest
+
+**Architecture wins:**
+- Pure domain functions in `src/lib/domain/` (interest, payoff, utilization) — testable, reusable
+- `useDebts()` hook hides all encryption from UI components
+- Optimistic updates so payments feel instant despite network roundtrip
+- All sensitive data encrypted AES-256-GCM before any HTTP request
+
+**Import flow:**
+- `/settings/import` lets you seed your account with Revanth's actual 9-debt portfolio in one click
+- Optionally wipes existing debts first for a clean start
+
+## Upgrading from Phase 2
+
 ```bash
+# In your existing crest folder:
 npm install
-```
-
-### 2. Set up a free PostgreSQL database
-
-Pick one (both free):
-- **Neon** (recommended): https://neon.tech — sign in with GitHub → create project → copy connection string
-- **Vercel Postgres**: https://vercel.com/dashboard/stores → create → copy connection string
-
-### 3. Configure environment
-
-Copy `.env.example` to `.env.local`:
-```bash
-cp .env.example .env.local
-```
-
-Edit `.env.local`:
-```
-DATABASE_URL="postgresql://..."   # from step 2
-AUTH_SECRET="..."                  # generate with: openssl rand -base64 32
-AUTH_URL="http://localhost:3000"   # change to your domain in production
-```
-
-### 4. Initialize the database
-```bash
-npx prisma generate
-npx prisma migrate dev --name init
-```
-
-### 5. Run it
-```bash
+npx prisma migrate dev --name phase3_payments
+npm test     # 7 crypto tests + 8 domain tests = 15 passing
 npm run dev
 ```
 
-Open http://localhost:3000
+Then:
+1. Log in to your existing account
+2. Visit `/settings/import` (or click "Import" in the header)
+3. Click "Import" with "Revanth's debts" selected
+4. Land back on `/dashboard` with your 9 debts already there
 
-### 6. Try it
-- Visit `/signup` — create an account
-- You'll be redirected to `/dashboard`
-- Click "Log out" — you'll be sent to `/login`
-- Try visiting `/dashboard` directly while logged out — you'll be redirected to login
-
-## Deploy to Vercel
-
-```bash
-# Push to GitHub first
-git init
-git add .
-git commit -m "Crest Phase 1"
-git remote add origin git@github.com:YOUR_USERNAME/crest.git
-git push -u origin main
-
-# Then on vercel.com:
-# 1. Import the repo
-# 2. Add the same env vars (DATABASE_URL, AUTH_SECRET, AUTH_URL=https://YOUR_DOMAIN)
-# 3. Deploy
-```
-
-## Coming in later phases
-
-- **Phase 2**: AES-256-GCM client-side encryption layer
-- **Phase 3**: Full debt tracker UI (dashboard, calendar, timeline, history)
-- **Phase 4**: TOTP 2FA, email verification, data export
-
-## Architecture
+## File Structure
 
 ```
 src/
-├── app/                   Next.js App Router
-│   ├── (auth)/           Public auth pages
-│   ├── (app)/            Protected pages
-│   └── api/              API endpoints
-├── components/           React components
-├── lib/                  Shared utilities (auth, db)
-└── types/                TypeScript types
+├── app/
+│   ├── (auth)/                  Unchanged from Phase 2
+│   ├── (app)/
+│   │   ├── dashboard/           NEW — overview page
+│   │   ├── cards/               NEW — cards-only view
+│   │   ├── loans/               NEW — loans-only view
+│   │   ├── calendar/            NEW — monthly grid
+│   │   ├── timeline/            NEW — payoff projection
+│   │   ├── history/             NEW — payment log
+│   │   └── settings/import/     NEW — sample data seeder
+│   └── api/
+│       ├── debts/               From Phase 2
+│       ├── payments/            NEW — create, list, delete
+│       └── keys/                From Phase 2
+├── components/
+│   ├── ui/
+│   │   ├── TabNav.tsx           NEW — top tab navigation
+│   │   └── States.tsx           NEW — loading, empty, error
+│   ├── dashboard/
+│   │   ├── SummaryStrip.tsx     NEW
+│   │   ├── UtilizationCard.tsx  NEW
+│   │   ├── PromoWarning.tsx     NEW
+│   │   └── UpcomingStrip.tsx    NEW
+│   ├── debt/
+│   │   ├── DebtCard.tsx         NEW — the centerpiece
+│   │   └── AddDebtForm.tsx      NEW — add-debt modal
+│   ├── calendar/
+│   │   └── CalendarView.tsx     NEW
+│   ├── timeline/
+│   │   └── TimelineView.tsx     NEW
+│   └── history/
+│       └── HistoryView.tsx      NEW
+├── hooks/
+│   ├── useUnlock.ts             From Phase 2
+│   └── useDebts.ts              NEW — encryption-aware data layer
+├── lib/
+│   ├── crypto/                  From Phase 2 (unchanged)
+│   ├── domain/                  NEW — pure business logic
+│   │   ├── format.ts            (fmt, fmtShort, getDaySuffix)
+│   │   ├── interest.ts          (monthlyInterest, monthsToPayoff)
+│   │   ├── utilization.ts       (computeUtilization)
+│   │   ├── payoff.ts            (simulatePayoff)
+│   │   └── index.ts             (barrel)
+│   ├── auth.ts                  From Phase 1
+│   └── prisma.ts                From Phase 1
+├── stores/
+│   └── unlockStore.ts           From Phase 2
+└── types/
+    ├── debt.ts                  NEW — Debt + Payment types
+    └── next-auth.d.ts           From Phase 1
+
+tests/
+├── crypto.test.ts               From Phase 2 (7 tests)
+└── domain.test.ts               NEW (8 tests on pure logic)
 ```
 
----
+## What's coming in Phase 4
 
-Built with ❤️ as a portfolio project.
+- TOTP 2FA (Google Authenticator-compatible)
+- Email verification
+- Password change with DEK re-wrap
+- Recovery key (24-word seed phrase)
+- Rate limiting on auth routes
+- CSP headers
+- Custom domain on Vercel
+
+## Run tests
+
+```bash
+npm test
+```
+
+Should pass 15 tests across crypto + domain logic.
