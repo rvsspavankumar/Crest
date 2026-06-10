@@ -1,0 +1,44 @@
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter+Tight:wght@400;500;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background: #0a0a0a;
+  }
+  body {
+    @apply bg-ink-900 text-warm-100 font-sans antialiased;
+    background: radial-gradient(ellipse at top, #141414 0%, #0a0a0a 60%);
+    min-height: 100vh;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-serif font-medium tracking-tight text-warm-50;
+  }
+  input,
+  button,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+  input:focus {
+    outline: none;
+    border-color: #d4a574 !important;
+  }
+  ::selection {
+    background: #d4a574;
+    color: #0a0a0a;
+  }
+}
+
+@layer components {
+  .eyebrow {
+    @apply text-xs uppercase tracking-[0.25em] text-neutral-500 font-medium;
+  }
+  .surface {
+    @apply bg-ink-800 border border-ink-600 rounded;
+  }
+}
